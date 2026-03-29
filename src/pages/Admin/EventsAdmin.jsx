@@ -16,6 +16,14 @@ const defaultRegistrationLink =
 const eventTypeOptions = ["Workshop", "Webinar", "Training Program"];
 const levelOptions = ["Beginner", "Intermediate", "All Levels"];
 
+const getImageUrl = (imagePath) => {
+    if (!imagePath) return "";
+    if (imagePath.startsWith("/uploads")) {
+        return `http://localhost:5000${imagePath}`;
+    }
+    return imagePath;
+};
+
 const formatDateForSave = (dateValue) => {
     if (!dateValue) return "";
     const [year, month, day] = dateValue.split("-");
@@ -76,9 +84,10 @@ const parseTimeRange = (range) => {
 const EventsAdmin = () => {
     const [events, setEvents] = useState([]);
     const [editId, setEditId] = useState(null);
+    const [selectedImage, setSelectedImage] = useState(null);
+    const [previewImage, setPreviewImage] = useState("");
 
     const [form, setForm] = useState({
-        image: "",
         type: eventTypeOptions[0],
         level: levelOptions[0],
         date: "",
@@ -110,7 +119,6 @@ const EventsAdmin = () => {
 
     const resetForm = () => {
         setForm({
-            image: "",
             type: eventTypeOptions[0],
             level: levelOptions[0],
             date: "",
@@ -121,7 +129,17 @@ const EventsAdmin = () => {
             description: "",
             registrationLink: defaultRegistrationLink
         });
+        setSelectedImage(null);
+        setPreviewImage("");
         setEditId(null);
+    };
+
+    const handleImageChange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            setSelectedImage(file);
+            setPreviewImage(URL.createObjectURL(file));
+        }
     };
 
     const handleSubmit = async (e) => {
@@ -133,22 +151,23 @@ const EventsAdmin = () => {
                 ? `http://localhost:5000/events/${editId}`
                 : "http://localhost:5000/events";
 
-            const payload = {
-                image: form.image,
-                type: form.type,
-                level: form.level,
-                date: formatDateForSave(form.date),
-                time: buildTimeRange(form.startTime, form.endTime),
-                price: form.price,
-                title: form.title,
-                description: form.description,
-                registrationLink: form.registrationLink?.trim() || defaultRegistrationLink
-            };
+            const formData = new FormData();
+            formData.append("type", form.type);
+            formData.append("level", form.level);
+            formData.append("date", formatDateForSave(form.date));
+            formData.append("time", buildTimeRange(form.startTime, form.endTime));
+            formData.append("price", form.price);
+            formData.append("title", form.title);
+            formData.append("description", form.description);
+            formData.append("registrationLink", form.registrationLink?.trim() || defaultRegistrationLink);
+
+            if (selectedImage) {
+                formData.append("image", selectedImage);
+            }
 
             await fetch(url, {
                 method,
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
+                body: formData
             });
 
             resetForm();
@@ -162,7 +181,6 @@ const EventsAdmin = () => {
         const parsedTime = parseTimeRange(event.time || "");
 
         setForm({
-            image: event.image || "",
             type: event.type || eventTypeOptions[0],
             level: event.level || levelOptions[0],
             date: formatDateForInput(event.date || ""),
@@ -175,6 +193,8 @@ const EventsAdmin = () => {
         });
 
         setEditId(event._id);
+        setSelectedImage(null);
+        setPreviewImage(getImageUrl(event.image || ""));
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
@@ -240,16 +260,14 @@ const EventsAdmin = () => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div>
                                 <label className="text-sm font-semibold text-gray-700 mb-2 block">
-                                    Image URL
+                                    Upload Image
                                 </label>
                                 <input
-                                    type="text"
-                                    name="image"
-                                    value={form.image}
-                                    onChange={handleChange}
-                                    placeholder="Paste event image URL"
-                                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none px-4 py-3.5 text-gray-800 transition"
-                                    required
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={handleImageChange}
+                                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none px-4 py-3 text-gray-800 transition file:mr-4 file:py-2 file:px-4 file:border-0 file:rounded-full file:bg-purple-100 file:text-purple-700 file:font-semibold hover:file:bg-purple-200"
+                                    required={!editId}
                                 />
                             </div>
 
@@ -393,18 +411,15 @@ const EventsAdmin = () => {
                             />
                         </div>
 
-                        {form.image && (
+                        {previewImage && (
                             <div className="rounded-2xl border border-dashed border-purple-200 bg-purple-50/50 p-4">
                                 <p className="text-sm font-medium text-gray-700 mb-3">
                                     Image Preview
                                 </p>
                                 <img
-                                    src={form.image}
+                                    src={previewImage}
                                     alt="Preview"
                                     className="w-full max-w-md h-56 object-cover rounded-2xl shadow-sm border border-white"
-                                    onError={(e) => {
-                                        e.target.style.display = "none";
-                                    }}
                                 />
                             </div>
                         )}
@@ -464,7 +479,7 @@ const EventsAdmin = () => {
                                 >
                                     <div className="relative">
                                         <img
-                                            src={event.image}
+                                            src={getImageUrl(event.image)}
                                             alt={event.title}
                                             className="h-52 w-full object-cover"
                                         />

@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { Pencil, Trash2, PlusCircle, FileText, CalendarDays, User, Image as ImageIcon, Link as LinkIcon } from "lucide-react";
+import { Pencil, Trash2, PlusCircle, FileText, CalendarDays, User, Link as LinkIcon } from "lucide-react";
+
+const getImageUrl = (imagePath) => {
+    if (!imagePath) return "";
+    if (imagePath.startsWith("/uploads")) {
+        return `http://localhost:5000${imagePath}`;
+    }
+    return imagePath;
+};
 
 const BlogsAdmin = () => {
     const [blogs, setBlogs] = useState([]);
@@ -7,10 +15,11 @@ const BlogsAdmin = () => {
         title: "",
         author: "",
         date: "",
-        image: "",
         slug: "",
         content: ""
     });
+    const [selectedImage, setSelectedImage] = useState(null);
+    const [previewImage, setPreviewImage] = useState("");
     const [editId, setEditId] = useState(null);
 
     const fetchBlogs = async () => {
@@ -36,20 +45,31 @@ const BlogsAdmin = () => {
                 ? `http://localhost:5000/blogs/${editId}`
                 : "http://localhost:5000/blogs";
 
+            const formData = new FormData();
+            formData.append("title", form.title);
+            formData.append("author", form.author);
+            formData.append("date", form.date);
+            formData.append("slug", form.slug);
+            formData.append("content", form.content);
+
+            if (selectedImage) {
+                formData.append("image", selectedImage);
+            }
+
             await fetch(url, {
                 method,
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(form)
+                body: formData
             });
 
             setForm({
                 title: "",
                 author: "",
                 date: "",
-                image: "",
                 slug: "",
                 content: ""
             });
+            setSelectedImage(null);
+            setPreviewImage("");
             setEditId(null);
             fetchBlogs();
         } catch (error) {
@@ -73,18 +93,39 @@ const BlogsAdmin = () => {
             title: blog.title || "",
             author: blog.author || "",
             date: blog.date || "",
-            image: blog.image || "",
             slug: blog.slug || "",
             content: blog.content || ""
         });
         setEditId(blog._id);
+        setSelectedImage(null);
+        setPreviewImage(getImageUrl(blog.image || ""));
         window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const handleImageChange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            setSelectedImage(file);
+            setPreviewImage(URL.createObjectURL(file));
+        }
+    };
+
+    const handleCancelEdit = () => {
+        setForm({
+            title: "",
+            author: "",
+            date: "",
+            slug: "",
+            content: ""
+        });
+        setSelectedImage(null);
+        setPreviewImage("");
+        setEditId(null);
     };
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-[#f7f4fb] via-white to-[#f3ecfb] p-4 md:p-8">
             <div className="max-w-7xl mx-auto">
-                {/* Header */}
                 <div className="mb-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                     <div>
                         <p className="text-sm font-medium text-[#7c3aed] mb-2">Admin Panel / Blog Management</p>
@@ -108,7 +149,6 @@ const BlogsAdmin = () => {
                     </div>
                 </div>
 
-                {/* Form Section */}
                 <div className="bg-white/90 backdrop-blur-sm border border-purple-100 shadow-xl rounded-3xl p-5 md:p-8 mb-10">
                     <div className="flex items-center gap-3 mb-6">
                         <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-600 to-fuchsia-500 flex items-center justify-center text-white shadow-md">
@@ -128,50 +168,46 @@ const BlogsAdmin = () => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div>
                                 <label className="text-sm font-semibold text-gray-700 mb-2 block">Title</label>
-                                <div className="relative">
-                                    <input
-                                        placeholder="Enter blog title"
-                                        value={form.title}
-                                        onChange={(e) => setForm({ ...form, title: e.target.value })}
-                                        className="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none px-4 py-3.5 text-gray-800 transition"
-                                    />
-                                </div>
+                                <input
+                                    placeholder="Enter blog title"
+                                    value={form.title}
+                                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none px-4 py-3.5 text-gray-800 transition"
+                                    required
+                                />
                             </div>
 
                             <div>
                                 <label className="text-sm font-semibold text-gray-700 mb-2 block">Author</label>
-                                <div className="relative">
-                                    <input
-                                        placeholder="Enter author name"
-                                        value={form.author}
-                                        onChange={(e) => setForm({ ...form, author: e.target.value })}
-                                        className="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none px-4 py-3.5 text-gray-800 transition"
-                                    />
-                                </div>
+                                <input
+                                    placeholder="Enter author name"
+                                    value={form.author}
+                                    onChange={(e) => setForm({ ...form, author: e.target.value })}
+                                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none px-4 py-3.5 text-gray-800 transition"
+                                    required
+                                />
                             </div>
 
                             <div>
                                 <label className="text-sm font-semibold text-gray-700 mb-2 block">Date</label>
-                                <div className="relative">
-                                    <input
-                                        placeholder="MM/DD/YYYY"
-                                        value={form.date}
-                                        onChange={(e) => setForm({ ...form, date: e.target.value })}
-                                        className="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none px-4 py-3.5 text-gray-800 transition"
-                                    />
-                                </div>
+                                <input
+                                    placeholder="DD-MM-YYYY"
+                                    value={form.date}
+                                    onChange={(e) => setForm({ ...form, date: e.target.value })}
+                                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none px-4 py-3.5 text-gray-800 transition"
+                                    required
+                                />
                             </div>
 
                             <div>
-                                <label className="text-sm font-semibold text-gray-700 mb-2 block">Image URL</label>
-                                <div className="relative">
-                                    <input
-                                        placeholder="Paste image URL"
-                                        value={form.image}
-                                        onChange={(e) => setForm({ ...form, image: e.target.value })}
-                                        className="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none px-4 py-3.5 text-gray-800 transition"
-                                    />
-                                </div>
+                                <label className="text-sm font-semibold text-gray-700 mb-2 block">Upload Image</label>
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={handleImageChange}
+                                    className="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none px-4 py-3 text-gray-800 transition file:mr-4 file:py-2 file:px-4 file:border-0 file:rounded-full file:bg-purple-100 file:text-purple-700 file:font-semibold hover:file:bg-purple-200"
+                                    required={!editId}
+                                />
                             </div>
                         </div>
 
@@ -182,6 +218,7 @@ const BlogsAdmin = () => {
                                 value={form.slug}
                                 onChange={(e) => setForm({ ...form, slug: e.target.value })}
                                 className="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none px-4 py-3.5 text-gray-800 transition"
+                                required
                             />
                         </div>
 
@@ -193,20 +230,17 @@ const BlogsAdmin = () => {
                                 value={form.content}
                                 onChange={(e) => setForm({ ...form, content: e.target.value })}
                                 className="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none px-4 py-4 text-gray-800 transition resize-none"
+                                required
                             />
                         </div>
 
-                        {/* Image Preview */}
-                        {form.image && (
+                        {previewImage && (
                             <div className="rounded-2xl border border-dashed border-purple-200 bg-purple-50/50 p-4">
                                 <p className="text-sm font-medium text-gray-700 mb-3">Image Preview</p>
                                 <img
-                                    src={form.image}
+                                    src={previewImage}
                                     alt="Preview"
                                     className="w-full max-w-md h-56 object-cover rounded-2xl shadow-sm border border-white"
-                                    onError={(e) => {
-                                        e.target.style.display = "none";
-                                    }}
                                 />
                             </div>
                         )}
@@ -223,17 +257,7 @@ const BlogsAdmin = () => {
                             {editId && (
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        setForm({
-                                            title: "",
-                                            author: "",
-                                            date: "",
-                                            image: "",
-                                            slug: "",
-                                            content: ""
-                                        });
-                                        setEditId(null);
-                                    }}
+                                    onClick={handleCancelEdit}
                                     className="rounded-2xl border border-gray-200 bg-white px-6 py-3.5 text-gray-700 font-semibold hover:bg-gray-50 transition"
                                 >
                                     Cancel Edit
@@ -243,7 +267,6 @@ const BlogsAdmin = () => {
                     </form>
                 </div>
 
-                {/* Blog List Section */}
                 <div>
                     <div className="flex items-center justify-between mb-6">
                         <div>
@@ -273,7 +296,7 @@ const BlogsAdmin = () => {
                                 >
                                     <div className="relative">
                                         <img
-                                            src={blog.image}
+                                            src={getImageUrl(blog.image)}
                                             alt={blog.title}
                                             className="h-52 w-full object-cover"
                                         />
